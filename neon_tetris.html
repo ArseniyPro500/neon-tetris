@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#17152f">
+<title>Неон Тетрис</title>
+<style>
+:root{--bg:#17152f;--panel:#242044;--text:#f7f4ff;--muted:#b9b2d8;--pink:#ff4fa3;--cyan:#42e8ff;--yellow:#ffe66d}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 20% 0%,#39306e 0,#17152f 42%,#100f22 100%);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;justify-content:center;padding:16px 12px 24px}
+.app{width:min(100%,520px)}
+header{text-align:center;margin:2px 0 14px}
+h1{margin:0;font-size:clamp(28px,8vw,42px);letter-spacing:2px;font-weight:900;background:linear-gradient(90deg,#42e8ff,#bd82ff,#ff5ba7,#ffe66d);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 6px 28px #ff4fa333}
+.subtitle{color:var(--muted);font-size:13px;margin-top:2px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:10px;align-items:start}
+.board-wrap{position:relative;background:#0d0c1c;border:2px solid #6255a8;border-radius:16px;padding:7px;box-shadow:0 0 0 3px #ffffff08,0 12px 35px #0008,0 0 28px #8b5cff30}
+canvas#game{display:block;width:100%;height:auto;aspect-ratio:1/2;background:linear-gradient(180deg,#14132b,#111024);border-radius:9px;touch-action:none}
+.side{display:flex;flex-direction:column;gap:9px}
+.card{background:linear-gradient(145deg,#2c2751,#201d3d);border:1px solid #7163ad66;border-radius:13px;padding:9px;text-align:center;box-shadow:0 7px 18px #0003}
+.label{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:800}
+.score{font-size:23px;font-weight:900;color:var(--yellow);font-variant-numeric:tabular-nums;margin-top:3px}
+.small{font-size:18px;color:#fff}
+#next{width:88px;height:88px;display:block;margin:4px auto 0}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+button{border:0;border-radius:12px;padding:12px 10px;color:#17132d;font-weight:900;font-size:14px;background:linear-gradient(135deg,#42e8ff,#8b9cff);box-shadow:0 4px 0 #315c9b;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #315c9b}
+button.alt{background:linear-gradient(135deg,#ff80bd,#ffcf70);box-shadow:0 4px 0 #a34a86}
+.controls{margin-top:12px;background:#211e40cc;border:1px solid #7163ad66;border-radius:16px;padding:10px}
+.controls-title{text-align:center;font-size:11px;color:var(--muted);letter-spacing:1px;font-weight:800;margin-bottom:8px}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pad button{font-size:20px;padding:12px 4px;min-height:48px}
+.pad button.drop{background:linear-gradient(135deg,#ffe66d,#ff9e59);box-shadow:0 4px 0 #a65c31}
+.help{text-align:center;color:var(--muted);font-size:11px;line-height:1.5;margin:10px 4px}
+.overlay{position:absolute;inset:7px;border-radius:9px;background:#100e25dc;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:18px}
+.overlay h2{font-size:26px;margin:0 0 6px;color:#ffe66d}
+.overlay p{font-size:13px;color:#e3def8;margin:0 0 14px}
+.overlay button{min-width:145px}
+.hidden{display:none!important}
+@media(min-width:430px){.layout{grid-template-columns:minmax(0,1fr) 126px}.side{gap:11px}.card{padding:11px}.score{font-size:26px}#next{width:100px;height:100px}}
+</style>
+</head>
+<body>
+<main class="app">
+<header><h1>NEON TETRIS</h1><div class="subtitle">Собирай линии • набирай очки • побей рекорд!</div></header>
+<section class="layout">
+ <div class="board-wrap">
+  <canvas id="game" width="300" height="600" aria-label="Игровое поле Тетриса"></canvas>
+  <div class="overlay" id="overlay"><h2 id="overlayTitle">Готов играть?</h2><p id="overlayText">Нажми «Старт» и собирай полные линии!</p><button id="startBtn">СТАРТ</button></div>
+ </div>
+ <aside class="side">
+  <div class="card"><div class="label">Очки</div><div class="score" id="score">0</div></div>
+  <div class="card"><div class="label">Рекорд</div><div class="score small" id="best">0</div></div>
+  <div class="card"><div class="label">Уровень</div><div class="score small" id="level">1</div></div>
+  <div class="card"><div class="label">Следующая</div><canvas id="next" width="120" height="120"></canvas></div>
+ </aside>
+</section>
+<div class="actions"><button id="pauseBtn" class="alt">Ⅱ ПАУЗА</button><button id="restartBtn">↻ ЗАНОВО</button></div>
+<section class="controls">
+ <div class="controls-title">УПРАВЛЕНИЕ ПАЛЬЦАМИ</div>
+ <div class="pad">
+  <button data-action="left" aria-label="Влево">←</button>
+  <button data-action="rotate" aria-label="Повернуть">↻</button>
+  <button data-action="right" aria-label="Вправо">→</button>
+  <button class="drop" data-action="drop" aria-label="Сбросить вниз">⇊</button>
+ </div>
+ <div class="help">На компьютере: ← → движение, ↑ поворот, ↓ ускорить, пробел — сбросить.</div>
+</section>
+</main>
+<script>
+(() => {
+const COLS=10, ROWS=20, canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+const nextCanvas=document.getElementById('next'), nctx=nextCanvas.getContext('2d');
+const scoreEl=document.getElementById('score'), bestEl=document.getElementById('best'), levelEl=document.getElementById('level');
+const overlay=document.getElementById('overlay'), overlayTitle=document.getElementById('overlayTitle'), overlayText=document.getElementById('overlayText'), startBtn=document.getElementById('startBtn');
+const colors={I:'#42e8ff',O:'#ffe66d',T:'#bd82ff',S:'#65f0a2',Z:'#ff668f',J:'#6797ff',L:'#ff9d59'};
+const shapes={
+ I:[[1,1,1,1]], O:[[1,1],[1,1]], T:[[0,1,0],[1,1,1]],
+ S:[[0,1,1],[1,1,0]], Z:[[1,1,0],[0,1,1]],
+ J:[[1,0,0],[1,1,1]], L:[[0,0,1],[1,1,1]]
+};
+let board, piece, nextType, score=0, lines=0, level=1, best=Number(localStorage.getItem('neonTetrisBest')||0);
+let running=false, paused=false, over=false, last=0, dropCounter=0, dropInterval=850, raf=0;
+bestEl.textContent=best;
+function emptyBoard(){return Array.from({length:ROWS},()=>Array(COLS).fill(null))}
+function randomType(){return Object.keys(shapes)[Math.floor(Math.random()*7)]}
+function makePiece(type){return {type,shape:shapes[type].map(r=>r.slice()),x:Math.floor((COLS-shapes[type][0].length)/2),y:0}}
+function collide(p,dx=0,dy=0,shape=p.shape){for(let y=0;y<shape.length;y++)for(let x=0;x<shape[y].length;x++)if(shape[y][x]){let nx=p.x+x+dx,ny=p.y+y+dy;if(nx<0||nx>=COLS||ny>=ROWS||(ny>=0&&board[ny][nx]))return true}return false}
+function rotate(matrix){return matrix[0].map((_,i)=>matrix.map(row=>row[i]).reverse())}
+function spawn(){piece=makePiece(nextType);nextType=randomType();drawNext();if(collide(piece)){finish()}}
+function merge(){piece.shape.forEach((row,y)=>row.forEach((v,x)=>{if(v&&piece.y+y>=0)board[piece.y+y][piece.x+x]=piece.type}))}
+function clearLines(){let count=0;for(let y=ROWS-1;y>=0;y--){if(board[y].every(Boolean)){board.splice(y,1);board.unshift(Array(COLS).fill(null));count++;y++}}
+ if(count){lines+=count;score += [0,100,300,500,800][count]*level;level=Math.floor(lines/10)+1;dropInterval=Math.max(110,850-(level-1)*65);scoreEl.textContent=score;levelEl.textContent=level;if(score>best){best=score;localStorage.setItem('neonTetrisBest',best);bestEl.textContent=best}}
+}
+function lock(){merge();clearLines();spawn()}
+function move(dx){if(running&&!paused&&!over&&!collide(piece,dx,0)){piece.x+=dx;draw()}}
+function softDrop(){if(!running||paused||over)return;if(!collide(piece,0,1)){piece.y++;score+=1;scoreEl.textContent=score}else lock();dropCounter=0;draw()}
+function hardDrop(){if(!running||paused||over)return;let dist=0;while(!collide(piece,0,1)){piece.y++;dist++}score+=dist*2;scoreEl.textContent=score;lock();draw()}
+function turn(){if(!running||paused||over)return;let r=rotate(piece.shape);if(!collide(piece,0,0,r))piece.shape=r;else if(!collide(piece,-1,0,r)){piece.x--;piece.shape=r}else if(!collide(piece,1,0,r)){piece.x++;piece.shape=r}draw()}
+function cell(x,y,type,size=30,context=ctx){const c=colors[type];context.fillStyle=c;context.shadowColor=c;context.shadowBlur=8;context.fillRect(x*size+1,y*size+1,size-2,size-2);context.shadowBlur=0;context.fillStyle='#ffffff55';context.fillRect(x*size+4,y*size+4,size-8,3);context.strokeStyle='#ffffff55';context.lineWidth=1;context.strokeRect(x*size+1.5,y*size+1.5,size-3,size-3)}
+function draw(){ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#111024';ctx.fillRect(0,0,300,600);
+ ctx.strokeStyle='#ffffff0b';ctx.lineWidth=1;for(let x=0;x<=COLS;x++){ctx.beginPath();ctx.moveTo(x*30,0);ctx.lineTo(x*30,600);ctx.stroke()}for(let y=0;y<=ROWS;y++){ctx.beginPath();ctx.moveTo(0,y*30);ctx.lineTo(300,y*30);ctx.stroke()}
+ board.forEach((row,y)=>row.forEach((v,x)=>{if(v)cell(x,y,v)}));
+ if(piece){piece.shape.forEach((row,y)=>row.forEach((v,x)=>{if(v&&piece.y+y>=0)cell(piece.x+x,piece.y+y,piece.type)}))}
+}
+function drawNext(){nctx.clearRect(0,0,120,120);const s=nextType==='I'?23:27,sh=shapes[nextType],w=sh[0].length*s,h=sh.length*s,ox=(120-w)/2,oy=(120-h)/2;sh.forEach((r,y)=>r.forEach((v,x)=>{if(v){nctx.fillStyle=colors[nextType];nctx.shadowColor=colors[nextType];nctx.shadowBlur=8;nctx.fillRect(ox+x*s+1,oy+y*s+1,s-3,s-3);nctx.shadowBlur=0;nctx.fillStyle='#ffffff66';nctx.fillRect(ox+x*s+4,oy+y*s+4,s-9,3)}}))}
+function showOverlay(title,msg,button){overlayTitle.textContent=title;overlayText.textContent=msg;startBtn.textContent=button;overlay.classList.remove('hidden')}
+function hideOverlay(){overlay.classList.add('hidden')}
+function finish(){running=false;over=true;cancelAnimationFrame(raf);showOverlay('Игра окончена!',`Твой результат: ${score} очков`,'ИГРАТЬ ЕЩЁ')}
+function start(){cancelAnimationFrame(raf);board=emptyBoard();score=0;lines=0;level=1;dropInterval=850;dropCounter=0;scoreEl.textContent='0';levelEl.textContent='1';nextType=randomType();spawn();running=true;paused=false;over=false;hideOverlay();last=performance.now();draw();raf=requestAnimationFrame(loop)}
+function togglePause(){if(!running||over)return;paused=!paused;if(paused){cancelAnimationFrame(raf);showOverlay('Пауза','Передохни — игра подождёт.','ПРОДОЛЖИТЬ')}else{hideOverlay();last=performance.now();raf=requestAnimationFrame(loop)}}
+function loop(t){if(!running||paused)return;let dt=t-last;last=t;dropCounter+=dt;if(dropCounter>dropInterval){if(!collide(piece,0,1))piece.y++;else lock();dropCounter=0}draw();raf=requestAnimationFrame(loop)}
+startBtn.addEventListener('click',()=>{if(paused){paused=false;hideOverlay();last=performance.now();raf=requestAnimationFrame(loop)}else start()});
+document.getElementById('restartBtn').addEventListener('click',start);
+document.getElementById('pauseBtn').addEventListener('click',togglePause);
+document.querySelectorAll('[data-action]').forEach(b=>{const act=()=>{const a=b.dataset.action;if(a==='left')move(-1);if(a==='right')move(1);if(a==='rotate')turn();if(a==='drop')hardDrop()};b.addEventListener('pointerdown',e=>{e.preventDefault();act()})});
+document.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp',' '].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1);if(e.key==='ArrowUp')turn();if(e.key==='ArrowDown')softDrop();if(e.key===' ')hardDrop();if(e.key==='Escape')togglePause()});
+let touchStart=null;canvas.addEventListener('touchstart',e=>{const t=e.changedTouches[0];touchStart={x:t.clientX,y:t.clientY};},{passive:true});
+canvas.addEventListener('touchend',e=>{if(!touchStart||!running||paused)return;const t=e.changedTouches[0],dx=t.clientX-touchStart.x,dy=t.clientY-touchStart.y;if(Math.abs(dx)>25){move(dx>0?1:-1)}else if(dy>35){softDrop()}else if(Math.abs(dy)<20){turn()}touchStart=null;},{passive:true});
+board=emptyBoard();piece=null;nextType=randomType();drawNext();draw();
+})();
+</script>
+</body>
+</html>
